@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>월급 체크장</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="월급 체크장">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* 한 열: 상단 요약 고정 → 생활비 → 항목 체크 */
+:root{--bg:#f4f5f7;--card:#fff;--ink:#17283d;--mute:#667385;--line:#dde2e9;--acc:#1f5fbf;--soft:#e4eefb;--bad:#c62828;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171e;--card:#1a212b;--ink:#e8edf4;--mute:#99a6b8;--line:#2c3643;--acc:#7fb0f5;--soft:#223652;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171e;--card:#1a212b;--ink:#e8edf4;--mute:#99a6b8;--line:#2c3643;--acc:#7fb0f5;--soft:#223652;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:480px;margin:0 auto;padding:0 16px 48px}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header{position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:2}
+.nav{display:flex;align-items:center;justify-content:space-between}
+.nav button{width:48px;height:44px;font-size:22px;color:var(--acc)}
+.nav button:disabled{opacity:.25;cursor:default}
+.nav h1{font-size:18px}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:center}
+.sum small,.mute{color:var(--mute);font-size:13px}
+.big{display:block;font-size:34px;font-weight:700}
+.row3{display:flex;justify-content:space-between;margin-top:6px;gap:8px}
+.neg{color:var(--bad)}
+#msg{font-size:13px;color:var(--bad);text-align:center;padding:4px 0}
+h2{font-size:13px;color:var(--mute);margin:18px 4px 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.item{display:flex;align-items:center;border-top:1px solid var(--line);min-height:56px}
+.item:first-child{border-top:0}
+.chk{width:56px;align-self:stretch;display:grid;place-items:center;flex:none}
+.box{width:26px;height:26px;border:2px solid var(--mute);border-radius:7px;display:grid;place-items:center;font-size:17px;font-weight:700}
+.on .box{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.body{flex:1;min-width:0;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 14px 8px 0;text-align:left;align-self:stretch}
+.amt{text-align:right;white-space:nowrap}
+.amt span{display:block;font-size:12px;color:var(--mute)}
+.on .amt b{color:var(--acc)}.amt span.neg{color:var(--bad)}
+.live{padding:14px}
+.live .head{display:flex;justify-content:space-between;align-items:baseline}
+.live .head b{font-size:24px}
+.bar{height:8px;border-radius:4px;background:var(--soft);margin:8px 0;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.add{width:100%;min-height:48px;border-radius:10px;background:var(--soft);color:var(--acc);font-weight:700;margin-top:8px}
+.spend{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);min-height:44px;margin-top:6px}
+.spend + .spend{margin-top:0}
+.spend button{color:var(--mute);min-width:44px;height:44px}
+dialog{border:0;border-radius:16px 16px 0 0;background:var(--card);color:var(--ink);width:100%;max-width:480px;margin:auto auto 0;padding:18px 16px 24px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{font-size:17px;margin-bottom:10px}
+dialog label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
+dialog input,dialog select{width:100%;height:50px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:20px}
+.tools{display:flex;gap:8px;margin-top:24px}.tools button{flex:1;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btns button{flex:1;height:50px;border-radius:10px;border:1px solid var(--line)}
+.btns .ok{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="nav"><button id="prev" aria-label="이전 달">‹</button><h1 id="title"></h1><button id="next" aria-label="다음 달">›</button></div>
+ <div class="sum"><small>남은 월급</small><span class="big" id="left">–</span>
+  <div class="row3"><button id="sal" class="mute"></button><span class="mute" id="used"></span></div></div>
+ <div id="msg" role="status"></div>
+</header>
+<main id="main"></main>
+<div class="tools"><button id="imp">데이터 불러오기</button><button id="exp">백업 저장</button></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+<dialog id="dlg"><form id="form"></form></dialog>
+<script>
+let PLAN={}, KEYS=[];
+const $=id=>document.getElementById(id), won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const today=new Date(), nowKey=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
+let cur='', saved={};
+function setData(d){PLAN=d.plan;saved=d.saved||{};KEYS=Object.keys(PLAN).sort();cur=KEYS.includes(nowKey)?nowKey:(nowKey<KEYS[0]?KEYS[0]:KEYS[KEYS.length-1])}
+function store(){try{localStorage.setItem('paycheck',JSON.stringify({plan:PLAN,saved}));$('msg').textContent=''}catch(e){$('msg').textContent='저장하지 못했습니다. 개인정보 보호 모드를 끄고 다시 해 주세요.'}}
+const initial=k=>{const m=PLAN[k],paid={};m.items.forEach(i=>{if(i.paid!=null)paid[i.k]=i.paid});return{paid,spends:m.spends.slice(),salary:m.actual??null}};
+const state=k=>saved[k]||initial(k);
+function commit(change){
+  const s=JSON.parse(JSON.stringify(state(cur)));
+  change(s); saved[cur]=s; render(); store();
+}
+function ask(title,fields,onOk,extra){
+  const f=$('form');f.textContent='';f.append(el('h3',null,title));
+  const inputs={};
+  fields.forEach(d=>{const l=el('label',null,d.label);l.htmlFor='f_'+d.id;
+    let i;if(d.options){i=el('select');d.options.forEach(o=>i.append(el('option',null,o)))}else{i=el('input');i.inputMode='numeric';i.value=d.value??'';i.autocomplete='off'}
+    i.id='f_'+d.id;inputs[d.id]=i;f.append(l,i)});
+  const b=el('div','btns');
+  const c=el('button',null,'닫기');c.type='button';c.onclick=()=>$('dlg').close();b.append(c);
+  if(extra){const x=el('button',null,extra.label);x.type='button';x.onclick=()=>{$('dlg').close();extra.run()};b.append(x)}
+  const ok=el('button','ok','저장');ok.type='submit';b.append(ok);f.append(b);
+  f.onsubmit=e=>{e.preventDefault();const v={};for(const k in inputs){const raw=inputs[k].value.replace(/[,\s원]/g,'');
+    if(inputs[k].tagName==='SELECT'){v[k]=inputs[k].value;continue}
+    if(!/^\d{1,9}$/.test(raw)){inputs[k].value='';inputs[k].placeholder='숫자만 적어 주세요';return}v[k]=+raw}
+    $('dlg').close();onOk(v)};
+  $('dlg').showModal();
+}
+function render(){
+  $('exp').disabled=!KEYS.length;
+  if(!KEYS.length){$('title').textContent='월급 체크장';$('prev').disabled=$('next').disabled=true;$('sal').textContent='';$('used').textContent='';$('left').textContent='–';
+    $('main').textContent='';$('main').append(el('h2',null,'아래의 데이터 불러오기를 눌러 내 데이터 파일을 선택해 주세요.'));return}
+  const m=PLAN[cur], s=state(cur), [y,mm]=cur.split('-');
+  $('title').textContent=`${y}년 ${+mm}월`;
+  $('prev').disabled=cur===KEYS[0];$('next').disabled=cur===KEYS[KEYS.length-1];
+  const salary=s.salary??m.salary;
+  const spent=s.spends.reduce((a,b)=>a+b.a,0);
+  const used=spent+m.items.reduce((a,i)=>a+(s.paid[i.k]||0),0);
+  $('left').textContent=won(salary-used);$('left').className='big'+(salary-used<0?' neg':'');
+  $('sal').textContent='월급 '+won(salary)+' ✎';$('used').textContent='낸 돈 '+won(used);
+  const main=$('main');main.textContent='';
+  main.append(el('h2',null,'생활비'));
+  const box=el('div','card live'), head=el('div','head'), rest=m.living-spent;
+  head.append(el('span',null,rest<0?'초과':'남은 생활비'),el('b',rest<0?'neg':null,won(Math.abs(rest))));
+  const bar=el('div','bar'), fill=el('i');fill.style.width=Math.min(100,m.living?spent/m.living*100:0)+'%';bar.append(fill);
+  const add=el('button','add','+ 생활비 쓴 돈');
+  add.onclick=()=>ask('생활비 쓴 돈',[{id:'c',label:'어디에',options:['식비','카페','취미','기타','카드값(생활비로)']},{id:'a',label:'금액'}],v=>commit(s=>s.spends.push({id:'s'+Date.now(),c:v.c,a:v.a})));
+  box.append(head,bar,el('div','mute',`${won(m.living)} 중 ${won(spent)} 사용`),add);
+  s.spends.forEach(p=>{const r=el('div','spend'), d=el('button',null,'✕');d.setAttribute('aria-label',p.c+' '+won(p.a)+' 지우기');
+    d.onclick=()=>ask(`${p.c} ${won(p.a)}을 지울까요?`,[],()=>commit(s=>{s.spends=s.spends.filter(x=>x.id!==p.id)}));
+    const right=el('span');right.append(el('b',null,won(p.a)),d);r.append(el('span',null,p.c),right);box.append(r)});
+  main.append(box);
+  let group='', card;
+  m.items.forEach(i=>{
+    if(i.g!==group){group=i.g;main.append(el('h2',null,group));card=el('div','card');main.append(card)}
+    const paid=s.paid[i.k], on=paid!=null;
+    const row=el('div','item'+(on?' on':''));
+    const chk=el('button','chk');chk.setAttribute('role','checkbox');chk.setAttribute('aria-checked',on);chk.setAttribute('aria-label',i.n+' 냈음');
+    chk.append(el('span','box',on?'✓':''));
+    chk.onclick=()=>commit(s=>{if(on)delete s.paid[i.k];else s.paid[i.k]=i.p});
+    const body=el('button','body'), amt=el('span','amt');
+    amt.append(el('b',null,won(on?paid:i.p)));
+    if(on&&paid!==i.p){const d=i.p-paid;amt.append(el('span',d<0?'neg':null,'예정 '+won(i.p)+' · 차액 '+(d<0?'-':'')+won(Math.abs(d))))}
+    body.append(el('span',null,i.n),amt);
+    body.onclick=()=>ask(i.n,[{id:'a',label:'낸 돈 (예정 '+won(i.p)+')',value:on?paid:i.p}],v=>commit(s=>{s.paid[i.k]=v.a}),on?{label:'체크 해제',run:()=>commit(s=>{delete s.paid[i.k]})}:null);
+    row.append(chk,body);card.append(row);
+  });
+}
+$('prev').onclick=()=>{cur=KEYS[KEYS.indexOf(cur)-1];render();scrollTo(0,0)};
+$('next').onclick=()=>{cur=KEYS[KEYS.indexOf(cur)+1];render();scrollTo(0,0)};
+$('sal').onclick=()=>{const m=PLAN[cur];ask('이번 달 실제 월급',[{id:'a',label:'금액',value:state(cur).salary??m.salary}],v=>commit(s=>{s.salary=v.a}))};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text());if(!Object.values(d.plan).every(m=>Array.isArray(m.items)&&Array.isArray(m.spends)))throw 0}catch(x){$('msg').textContent='월급 체크장 데이터 파일이 아닙니다.';return}
+  const load=()=>{setData(d);render();store()};
+  if(KEYS.length)ask('지금 기록을 파일 내용으로 바꿀까요?',[],load);else load()};
+$('exp').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({plan:PLAN,saved})],{type:'application/json'}));
+  const t=new Date();a.download=`월급체크장_백업_${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+try{const d=JSON.parse(localStorage.getItem('paycheck'));if(d&&d.plan)setData(d)}catch(e){}
+$('msg').textContent='';
+render();
+</script>
+</body>
+</html>
