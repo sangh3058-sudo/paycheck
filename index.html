@@ -54,6 +54,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog h3{font-size:17px;margin-bottom:10px}
 dialog label{display:block;font-size:13px;color:var(--mute);margin:8px 0 4px}
 dialog input,dialog select{width:100%;height:50px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;font-size:20px}
+.pick{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;margin-bottom:10px}
+.tabs{display:flex;gap:4px;margin-bottom:8px;background:var(--soft);border-radius:10px;padding:4px}
+.tabs button{flex:1;height:40px;border-radius:8px}.tabs button[aria-selected="true"]{background:var(--card);color:var(--acc);font-weight:700}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.tile b{display:block;font-size:19px}.tile small{display:block;color:var(--mute);font-size:12px}
+.note{padding:12px 14px;font-size:14px}.chart{padding:12px 14px}.bl{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:8px}.bl:first-child{margin-top:0}
+.chart .bar{margin:4px 0 0}
 .tools{display:flex;gap:8px;margin-top:24px}.tools button{flex:1;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 .btns{display:flex;gap:8px;margin-top:14px}
 .btns button{flex:1;height:50px;border-radius:10px;border:1px solid var(--line)}
@@ -63,6 +70,7 @@ dialog input,dialog select{width:100%;height:50px;border:1px solid var(--line);b
 <body>
 <div class="wrap">
 <header>
+ <div class="tabs" role="tablist"><button role="tab" id="t0">체크</button><button role="tab" id="t1">요약</button></div>
  <div class="nav"><button id="prev" aria-label="이전 달">‹</button><h1 id="title"></h1><button id="next" aria-label="다음 달">›</button></div>
  <div class="sum"><small>남은 월급</small><span class="big" id="left">–</span>
   <div class="row3"><button id="sal" class="mute"></button><span class="mute" id="used"></span></div></div>
@@ -78,9 +86,10 @@ let PLAN={}, KEYS=[];
 const $=id=>document.getElementById(id), won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const today=new Date(), nowKey=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
-let cur='', saved={};
-function setData(d){PLAN=d.plan;saved=d.saved||{};KEYS=Object.keys(PLAN).sort();cur=KEYS.includes(nowKey)?nowKey:(nowKey<KEYS[0]?KEYS[0]:KEYS[KEYS.length-1])}
-function store(){try{localStorage.setItem('paycheck',JSON.stringify({plan:PLAN,saved}));$('msg').textContent=''}catch(e){$('msg').textContent='저장하지 못했습니다. 개인정보 보호 모드를 끄고 다시 해 주세요.'}}
+let cur='', saved={}, SUM=null, tab=0, look='', raises={};
+const base=k=>{const f=Object.keys(raises).filter(x=>x<=k).sort().pop();return f?raises[f]:PLAN[k].salary};
+function setData(d){PLAN=d.plan;saved=d.saved||{};SUM=d.summary||null;raises=d.raises||{};KEYS=Object.keys(PLAN).sort();cur=KEYS.includes(nowKey)?nowKey:(nowKey<KEYS[0]?KEYS[0]:KEYS[KEYS.length-1])}
+function store(){try{localStorage.setItem('paycheck',JSON.stringify({plan:PLAN,saved,summary:SUM,raises}));$('msg').textContent=''}catch(e){$('msg').textContent='저장하지 못했습니다. 개인정보 보호 모드를 끄고 다시 해 주세요.'}}
 const initial=k=>{const m=PLAN[k],paid={};m.items.forEach(i=>{if(i.paid!=null)paid[i.k]=i.paid});return{paid,spends:m.spends.slice(),salary:m.actual??null}};
 const state=k=>saved[k]||initial(k);
 function commit(change){
@@ -103,19 +112,54 @@ function ask(title,fields,onOk,extra){
     $('dlg').close();onOk(v)};
   $('dlg').showModal();
 }
+function summaryView(main,m,s){
+  const spent=s.spends.reduce((a,b)=>a+b.a,0), invest=m.items.filter(i=>i.g==='저축·투자').reduce((a,i)=>a+(s.paid[i.k]||0),0);
+  const card=()=>{const c=el('div','card chart');main.append(c);return c};
+  const tiles=el('div','tiles');
+  const tile=(label,value,sub,neg)=>{const t=el('div','tile');t.append(el('small',null,label),el('b',neg?'neg':null,value));if(sub)t.append(el('small',null,sub));tiles.append(t)};
+  if(SUM){tile('총자산 5,000만원까지',won(Math.max(0,5e7-SUM.total)),`${(SUM.total/5e7*100).toFixed(1)}% 달성`);
+    tile('순자산 (자산 − 부채)',won(SUM.net),SUM.asof+' 기록')}
+  const rest=m.living-spent;
+  tile(rest<0?'생활비 초과':'남은 생활비',won(Math.abs(rest)),'사용 '+won(spent),rest<0);
+  tile('이번 달 저축·투자',won(invest),'체크한 금액');
+  main.append(el('h2',null,'요약'),tiles);
+  const bars=(c,rows,max)=>rows.forEach(([label,v,text,neg])=>{const l=el('div','bl');l.append(el('span',null,label),el('b',neg?'neg':null,text??won(v)));
+    const b=el('div','bar'),f=el('i');f.style.width=Math.min(100,max?v/max*100:0)+'%';if(neg)f.style.background='var(--bad)';b.append(f);c.append(l,b)});
+  if(SUM){
+    main.append(el('h2',null,'순자산 5,000만원 목표'));const g=card();g.append(el('div',null,SUM.goal.replace('순자산 5,000만원 ','')),el('div','mute','순자산 남은 금액 '+won(Math.max(0,5e7-SUM.net))+' · 예상 시점은 '+SUM.asof+' 기록 기준'));
+  }
+  main.append(el('h2',null,'이번 달 생활비 내역'));
+  bars(card(),['식비','카페','취미','기타','카드값(생활비로)'].map(n=>[n,s.spends.filter(p=>p.c===n).reduce((a,p)=>a+p.a,0)]),m.living);
+  main.append(el('h2',null,'월 생활비: 사용 / 예산'));
+  const mc=card(), sel=el('select','pick'), out=el('div');sel.setAttribute('aria-label','볼 달');
+  KEYS.forEach(k=>{const o=el('option',null,`${k.slice(0,4)}년 ${+k.slice(5)}월`);o.value=k;sel.append(o)});
+  if(!KEYS.includes(look))look=cur;sel.value=look;
+  const show=()=>{out.textContent='';const p=PLAN[look],u=state(look).spends.reduce((a,x)=>a+x.a,0);
+    bars(out,[[u>p.living?'초과':'사용',u,`${u.toLocaleString('ko-KR')} / ${won(p.living)}`,u>p.living]],p.living)};
+  sel.onchange=()=>{look=sel.value;show()};show();mc.append(sel,out);
+  if(SUM){
+    main.append(el('h2',null,`총자산 · 부채 · 순자산 (${SUM.asof})`));
+    bars(card(),[['총자산',SUM.total],['부채',SUM.debt],['순자산',SUM.net]],Math.max(SUM.total,SUM.debt));
+    main.append(el('h2',null,`저축·투자: 넣은 돈 / 평가금액 (${SUM.asof})`));
+    bars(card(),[['넣은 돈',SUM.invested],['평가금액',SUM.value]],Math.max(SUM.invested,SUM.value));
+  }else main.append(el('p','mute','자산 요약은 새 데이터 파일을 불러오면 보입니다.'));
+}
 function render(){
   $('exp').disabled=!KEYS.length;
+  $('t0').setAttribute('aria-selected',tab===0);$('t1').setAttribute('aria-selected',tab===1);
+  document.querySelector('.sum').hidden=tab===1;
   if(!KEYS.length){$('title').textContent='월급 체크장';$('prev').disabled=$('next').disabled=true;$('sal').textContent='';$('used').textContent='';$('left').textContent='–';
     $('main').textContent='';$('main').append(el('h2',null,'아래의 데이터 불러오기를 눌러 내 데이터 파일을 선택해 주세요.'));return}
   const m=PLAN[cur], s=state(cur), [y,mm]=cur.split('-');
   $('title').textContent=`${y}년 ${+mm}월`;
   $('prev').disabled=cur===KEYS[0];$('next').disabled=cur===KEYS[KEYS.length-1];
-  const salary=s.salary??m.salary;
+  const salary=s.salary??base(cur);
   const spent=s.spends.reduce((a,b)=>a+b.a,0);
   const used=spent+m.items.reduce((a,i)=>a+(s.paid[i.k]||0),0);
   $('left').textContent=won(salary-used);$('left').className='big'+(salary-used<0?' neg':'');
   $('sal').textContent='월급 '+won(salary)+' ✎';$('used').textContent='낸 돈 '+won(used);
   const main=$('main');main.textContent='';
+  if(tab===1){summaryView(main,m,s);return}
   main.append(el('h2',null,'생활비'));
   const box=el('div','card live'), head=el('div','head'), rest=m.living-spent;
   head.append(el('span',null,rest<0?'초과':'남은 생활비'),el('b',rest<0?'neg':null,won(Math.abs(rest))));
@@ -143,15 +187,21 @@ function render(){
     row.append(chk,body);card.append(row);
   });
 }
+$('t0').onclick=()=>{tab=0;render();scrollTo(0,0)};$('t1').onclick=()=>{tab=1;render();scrollTo(0,0)};
 $('prev').onclick=()=>{cur=KEYS[KEYS.indexOf(cur)-1];render();scrollTo(0,0)};
 $('next').onclick=()=>{cur=KEYS[KEYS.indexOf(cur)+1];render();scrollTo(0,0)};
-$('sal').onclick=()=>{const m=PLAN[cur];ask('이번 달 실제 월급',[{id:'a',label:'금액',value:state(cur).salary??m.salary}],v=>commit(s=>{s.salary=v.a}))};
+$('sal').onclick=()=>ask('월급 바꾸기',[{id:'a',label:'금액',value:state(cur).salary??base(cur)},{id:'mode',label:'적용',options:['이번 달만','이 달부터 계속']}],v=>{
+  if(v.mode==='이번 달만'){commit(s=>{s.salary=v.a});return}
+  Object.keys(raises).forEach(k=>{if(k>=cur)delete raises[k]});raises[cur]=v.a;
+  commit(s=>{s.salary=null});
+});
 $('imp').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   let d;try{d=JSON.parse(await f.text());if(!Object.values(d.plan).every(m=>Array.isArray(m.items)&&Array.isArray(m.spends)))throw 0}catch(x){$('msg').textContent='월급 체크장 데이터 파일이 아닙니다.';return}
-  const load=()=>{setData(d);render();store()};
-  if(KEYS.length)ask('지금 기록을 파일 내용으로 바꿀까요?',[],load);else load()};
-$('exp').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({plan:PLAN,saved})],{type:'application/json'}));
+  const hasRecords=d.saved&&Object.keys(d.saved).length>0;
+  const load=()=>{setData(hasRecords?d:{...d,saved,raises});render();store()};
+  if(KEYS.length)ask(hasRecords?'지금 기록을 백업 내용으로 바꿀까요?':'새 데이터를 불러올까요? 체크 기록은 그대로 둡니다.',[],load);else load()};
+$('exp').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({plan:PLAN,saved,summary:SUM,raises})],{type:'application/json'}));
   const t=new Date();a.download=`월급체크장_백업_${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 try{const d=JSON.parse(localStorage.getItem('paycheck'));if(d&&d.plan)setData(d)}catch(e){}
 $('msg').textContent='';
