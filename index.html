@@ -2,10 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>월급 체크장</title>
+<title>자산관리</title>
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="월급 체크장">
+<meta name="apple-mobile-web-app-title" content="자산관리">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 /* 한 열: 상단 요약 고정 → 생활비 → 항목 체크 */
@@ -155,7 +155,7 @@ function render(){
   $('exp').disabled=!KEYS.length;
   $('t0').setAttribute('aria-selected',tab===0);$('t1').setAttribute('aria-selected',tab===1);
   document.querySelector('.sum').hidden=tab===1;
-  if(!KEYS.length){$('title').textContent='월급 체크장';$('prev').disabled=$('next').disabled=true;$('sal').textContent='';$('used').textContent='';$('due').textContent='';$('after').textContent='';$('left').textContent='–';
+  if(!KEYS.length){$('title').textContent='자산관리';$('prev').disabled=$('next').disabled=true;$('sal').textContent='';$('used').textContent='';$('due').textContent='';$('after').textContent='';$('left').textContent='–';
     $('main').textContent='';$('main').append(el('h2',null,'아래의 데이터 불러오기를 눌러 내 데이터 파일을 선택해 주세요.'));return}
   const m=PLAN[cur], s=state(cur), [y,mm]=cur.split('-');
   $('title').textContent=`${y}년 ${+mm}월`;
@@ -206,12 +206,12 @@ $('sal').onclick=()=>ask('월급 바꾸기',[{id:'a',label:'금액',value:state(
 });
 $('imp').onclick=()=>$('file').click();
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  let d;try{d=JSON.parse(await f.text());if(!Object.values(d.plan).every(m=>Array.isArray(m.items)&&Array.isArray(m.spends)))throw 0}catch(x){$('msg').textContent='월급 체크장 데이터 파일이 아닙니다.';return}
+  let d;try{d=JSON.parse(await f.text());if(!Object.values(d.plan).every(m=>Array.isArray(m.items)&&Array.isArray(m.spends)))throw 0}catch(x){$('msg').textContent='자산관리 데이터 파일이 아닙니다.';return}
   const hasRecords=d.saved&&Object.keys(d.saved).length>0;
   const load=()=>{setData(hasRecords?d:{...d,saved,raises});render();store()};
   if(KEYS.length)ask(hasRecords?'지금 기록을 백업 내용으로 바꿀까요?':'새 데이터를 불러올까요? 체크 기록은 그대로 둡니다.',[],load,null,'불러오기');else load()};
 $('exp').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({plan:PLAN,saved,summary:SUM,raises})],{type:'application/json'}));
-  const t=new Date();a.download=`월급체크장_백업_${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+  const t=new Date();a.download=`자산관리_백업_${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 try{const d=JSON.parse(localStorage.getItem('paycheck'));if(d&&d.plan)setData(d)}catch(e){}
 $('msg').textContent='';
 render();
